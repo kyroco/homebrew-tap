@@ -1,0 +1,51 @@
+# Trial for LAND-155, on this branch only: moves a Mac's running 1.2.0 servers to the released Homebrew install.
+name: Trial
+
+on:
+  push:
+    branches: [claude/project-thread-a4b4pu]
+
+permissions:
+  contents: read
+
+jobs:
+  trial:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Where the install line may have put 1.2.0 on a Mac.
+        into: [/opt/homebrew/bin, /Users/runner/.local/bin]
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      INTO: ${{ matrix.into }}
+      HOMEBREW_NO_ENV_HINTS: 1
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Two servers on 1.2.0, then the paste, in the Mac's own shell
+        shell: zsh {0}
+        run: |
+          here="$PWD"
+          mkdir -p "$INTO"; export PATH="$INTO:$PATH"
+          export LANDFALL_DOWNLOAD=https://github.com/kyroco/landfall/releases/download/v1.2.0
+          curl -fsSL "$LANDFALL_DOWNLOAD/install.sh" | LANDFALL_INSTALL_DIR="$INTO" sh
+          git config --global user.name Trial; git config --global user.email trial@example.com
+          mkdir -p ~/w; cd ~/w
+          for n in one two; do
+            git init -q --bare -b main $n.git; git clone -q $n.git $n
+            (cd $n; git commit -q --allow-empty -m first; git push -q origin HEAD:main; landfall-server start --stay-up --branch main --agent-limit 7m)
+          done
+          echo "=== before"; ps -axo pid,args | grep '[l]andfall-server start'
+          echo "=== the paste"
+          source "$here/paste.sh"
+          sleep 5; rehash
+          echo "=== after"; ps -axo pid,args | grep '[l]andfall-server start'
+          which -a landfall-server; landfall-server --version
+          [ "$(landfall-server --version)" = "landfall-server 1.2.1" ] || exit 1
+          [ "$(which -a landfall-server | sort -u | wc -l)" -eq 1 ] || exit 1
+          [ "$(ps -axo args | grep -c '^/opt/homebrew/bin/landfall-server start.*--agent-limit 7m')" -eq 2 ] || exit 1
+          for n in one two; do echo "--- $n"; tail -4 $n/.git/landfall/server.log; done
+          cd one; git switch -q -c work; echo hi > hi; git add hi; git commit -q -m "say hi"
+          git commit -q --allow-empty -m "landfall: hand in" -m '{"results":[]}'; git push -q origin work
+          for i in {1..30}; do git fetch -q; git cat-file -e origin/main:hi 2>/dev/null && echo landed && exit 0; sleep 1; done
+          exit 1
