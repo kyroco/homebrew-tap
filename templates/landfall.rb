@@ -44,16 +44,19 @@ class Landfall < Formula
       After brew upgrade, a running server goes on as the new version by itself.
     EOS
     # Copies the curl install line put in another folder, which Homebrew may not touch.
-    others = ORIGINAL_PATHS.uniq.reject { |folder| folder == HOMEBREW_PREFIX/"bin" }
-                           .product(["landfall", "landfall-server"])
-                           .map { |folder, program| folder/program }
-                           .select(&:file?)
+    # Only a program that says it is Landfall is named.
+    others = ORIGINAL_PATHS.uniq.product(["landfall", "landfall-server"]).filter_map do |folder, program|
+      other = folder/program
+      next if !other.file? || !other.executable? || other.realpath.to_s.start_with?("#{HOMEBREW_CELLAR}/")
+
+      other if Utils.popen_read(other, "--version", err: :close).start_with?("#{program} ")
+    end
     return said if others.empty?
 
     said + <<~EOS
 
       An older Landfall is still on your PATH. Remove it with this line, then open a new terminal:
-        rm #{others.map { |other| "'#{other}'" }.join(" ")}
+        rm #{others.map { |other| Shellwords.escape(other.to_s) }.join(" ")}
       A server you had started from it needs one last restart. In its clone, run
       landfall-server stop, then landfall-server start --stay-up with the flags you use.
     EOS
