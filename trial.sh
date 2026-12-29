@@ -1,5 +1,6 @@
 # What a user does, on a real machine: see .github/workflows/trial.yml.
 set -u
+tap="$PWD"
 [ "$(uname)" = Linux ] && eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
 failed=0
 check() { if eval "$2"; then echo "PASS: $1"; else echo "FAIL: $1"; failed=1; fi; }
@@ -9,7 +10,7 @@ sum() { shasum -a 256 "$1" | cut -d' ' -f1; }
 brew tap-new --no-git kyroco/tap >/dev/null
 formula="$(brew --repository kyroco/tap)/Formula/landfall.rb"
 release() {
-  sed -e "s/@VERSION@/$1/g" -e "s|https://github.com/kyroco/landfall/releases/download/v|file://$RUNNER_TEMP/rel/|" templates/landfall.rb > "$formula"
+  sed -e "s/@VERSION@/$1/g" -e "s|https://github.com/kyroco/landfall/releases/download/v|file://$RUNNER_TEMP/rel/|" "$tap/templates/landfall.rb" > "$formula"
   for f in landfall landfall-server; do
     perl -pi -e "s/\\@$f-$MACHINE\\@/$(sum "$RUNNER_TEMP/rel/$1/$f-$MACHINE")/" "$formula"
   done
@@ -54,6 +55,14 @@ before="$(pids)"; one="$(echo "$before" | cut -d' ' -f1)"
 kill -9 "$one"
 check "it comes back" 'until_true 40 "[ \$(pids | wc -w) -eq 2 ] && [ \"\$(pids)\" != \"$before\" ]"'
 show
+
+if [ "$(uname)" = Linux ]; then
+  echo "=== everything of the user's ends and starts again, as at a restart"
+  sudo systemctl stop "user@$(id -u)"; sleep 1
+  check "none runs while stopped" '[ -z "$(pids)" ]'
+  sudo systemctl start "user@$(id -u)"
+  check "both come back by themselves" 'until_true 20 "[ \$(pids | wc -w) -eq 2 ]"'
+fi
 
 echo "=== brew upgrade"
 sleep 5
