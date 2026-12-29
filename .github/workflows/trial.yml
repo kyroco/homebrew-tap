@@ -27,6 +27,7 @@ jobs:
         run: |
           git clone --quiet --depth=1 --branch claude/project-thread-a4b4pu https://github.com/kyroco/landfall "$RUNNER_TEMP/src"
           cd "$RUNNER_TEMP/src"
+          git rev-parse HEAD
           for version in 1.2.1 1.2.2; do
             perl -pi -e 's/(=?)1\.2\.[01]"/${1}'$version'"/ if /version/' Cargo.toml
             cargo build --quiet -p landfall

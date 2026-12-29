@@ -21,9 +21,14 @@ echo "=== copies the curl line left are in Homebrew's folder"
 bin="$(brew --prefix)/bin"
 printf '#!/bin/sh\necho old\n' > "$bin/landfall-server"; chmod +x "$bin/landfall-server"; cp "$bin/landfall-server" "$bin/landfall"
 
+mkdir -p "$HOME/old bin"; cp "$bin/landfall-server" "$HOME/old bin/"; export PATH="$HOME/old bin:$PATH"
+
 echo "=== brew install"
 release 1.2.1
-time brew install kyroco/tap/landfall
+time brew install kyroco/tap/landfall | tee said
+check "S4 Homebrew names the older copy" 'grep -F "rm " said | grep -qF "$HOME/old bin/landfall-server"'
+eval "$(grep -E "^ *rm " said)"; hash -r
+check "S4 its line removes it" '[ ! -e "$HOME/old bin/landfall-server" ]'
 check "S4 typing landfall-server runs Homebrew's copy" '[ "$(landfall-server --version)" = "landfall-server 1.2.1" ]'
 check "both programs installed" '[ "$(landfall --version)" = "landfall 1.2.1" ]'
 
@@ -84,6 +89,28 @@ cd "$HOME/w/plain"
 git switch -q -c work; echo hi > hi; git add hi; git commit -q -m "say hi"
 git commit -q --allow-empty -m "landfall: hand in" -m "{\"results\":[]}"; git push -q origin work
 check "S1 the new server lands work" 'until_true 30 "git fetch -q origin && git cat-file -e origin/main:hi 2>/dev/null"'
+
+echo "=== a server started by name from a copy the shell remembers follows that copy"
+mkdir -p "$HOME/first" "$HOME/second"; cp "$RUNNER_TEMP/rel/1.2.1/landfall-server-$MACHINE" "$HOME/second/landfall-server"
+git init -q --bare "$HOME/w/remote3.git"; git clone -q "$HOME/w/remote3.git" "$HOME/w/third" 2>/dev/null
+(cd "$HOME/w/third" && git commit -q --allow-empty -m first && git push -q origin main)
+(cd "$HOME/w/third"; export PATH="$HOME/first:$HOME/second:$PATH"; landfall-server --version
+ cp "$RUNNER_TEMP/rel/1.2.2/landfall-server-$MACHINE" "$HOME/first/landfall-server"
+ landfall-server start --branch main > "$HOME/third.log" 2>&1 & echo $! > "$HOME/third.pid"; sleep 8
+ cat "$HOME/third.log")
+pkill -f 'landfall-server start --branch main'; sleep 1
+check "it ran, and stays the version it is" 'grep -q "taking work in" "$HOME/third.log" && ! grep -q "updating itself" "$HOME/third.log"'
+
+if [ "$(uname)" = Linux ]; then
+  echo "=== a third service, whose clone is moved, and then this user's services restart"
+  (cd "$HOME/w/third" && landfall-server start --stay-up --branch main); mv "$HOME/w/third" "$HOME/w/moved"
+  sudo systemctl stop "user@$(id -u)"; sleep 1; sudo systemctl start "user@$(id -u)"; sleep 14
+  systemctl --user list-units --all 'landfall-server*' --no-pager
+  check "the other two run, and the moved one is not tried again and again" '[ "$(pids | wc -w)" -eq 2 ] && ! systemctl --user list-units --all "landfall-server.third*" --no-pager | grep -qE "failed|activating"'
+  check "no folder is left that looks like the clone" '[ ! -e "$HOME/w/third" ]'
+  rm -f "$HOME"/.config/systemd/user/landfall-server.third* "$HOME"/.config/systemd/user/default.target.wants/landfall-server.third*
+  unset XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS # as in a shell from sudo -iu
+fi
 
 echo "=== stop"
 for name in 'plain' 'my 50% $HOME app'; do (cd "$HOME/w/$name" && landfall-server stop); done

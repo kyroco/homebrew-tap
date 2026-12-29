@@ -3,8 +3,6 @@
 name: Update
 
 on:
-  push:
-    branches: [claude/project-thread-a4b4pu]
   workflow_dispatch:
   schedule:
     - cron: '17 9 * * *'
