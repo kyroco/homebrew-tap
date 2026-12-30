@@ -2,30 +2,30 @@
 class Landfall < Formula
   desc "Lets many AI coding agents land their work on one git branch at once"
   homepage "https://kyroco.github.io/landfall/"
-  version "1.2.1"
+  version "1.3.0"
   license "Apache-2.0"
 
   on_macos do
     depends_on arch: :arm64
 
-    url "https://github.com/kyroco/landfall/releases/download/v1.2.1/landfall-server-mac-arm64"
-    sha256 "1ee7f8678b8c649f1665eb1be5be2676d728274989ff7c1139344ed3f85f0fc7"
+    url "https://github.com/kyroco/landfall/releases/download/v1.3.0/landfall-server-mac-arm64"
+    sha256 "2200cc90914241af7f70e02737b6d526b6399b344759509c88bb894e824ef214"
 
     resource "agent" do
-      url "https://github.com/kyroco/landfall/releases/download/v1.2.1/landfall-mac-arm64"
-      sha256 "5226150e0578430fdaf31c0d9b799811013fa0b496f81051d80e42dde7002c65"
+      url "https://github.com/kyroco/landfall/releases/download/v1.3.0/landfall-mac-arm64"
+      sha256 "fb714b39e4e7d9417ee27187a6f6491af47fda8c052aea7d64d4de3dd8f09a20"
     end
   end
 
   on_linux do
     depends_on arch: :x86_64
 
-    url "https://github.com/kyroco/landfall/releases/download/v1.2.1/landfall-server-linux-x86_64"
-    sha256 "0448a80ce1d0e9ee0ee79ada41bf506512ab08e3b2c13ec6ad367462c0365b72"
+    url "https://github.com/kyroco/landfall/releases/download/v1.3.0/landfall-server-linux-x86_64"
+    sha256 "b569eba010487718a2b949df537b2c97e72a4cf745c53cae2fbfdc6ef6c17dd0"
 
     resource "agent" do
-      url "https://github.com/kyroco/landfall/releases/download/v1.2.1/landfall-linux-x86_64"
-      sha256 "5bad5897c115f8f68f36779466bcd298adbc8cfdf3a0c0952208ba4d039933b9"
+      url "https://github.com/kyroco/landfall/releases/download/v1.3.0/landfall-linux-x86_64"
+      sha256 "b1658bc870d2d95bd1928244949751dc3e9dc2a0a8e603b21216223c90c15c6f"
     end
   end
 
